@@ -132,14 +132,14 @@ makineye göre değişir, oranlar anlamlıdır.)
 
 | k | Algoritma | Register | Spill sayısı | Spill maliyeti | Süre (ms) | Bellek (KB) |
 |---|---|---:|---:|---:|---:|---:|
-| ∞ | Linear Scan | 20,3 | 0 | 0 | **15** | **782** |
-| ∞ | Welsh-Powell | **19,3** | 0 | 0 | 62 | 4.425 |
-| 8 | Linear Scan | 8 | **3.042** | 188.336 | **16** | **782** |
-| 8 | Linear Scan + Knapsack | 8 | 5.157 | **18.924** | 26 | 783 |
-| 8 | Welsh-Powell | 8 | 8.118 | 413.106 | 58 | 4.425 |
-| 16 | Linear Scan | 16 | 49 | 2.994 | **14** | **782** |
-| 16 | Linear Scan + Knapsack | 16 | 51 | **98** | 15 | 785 |
-| 16 | Welsh-Powell | 16 | **34** | 1.739 | 67 | 4.425 |
+| ∞ | Linear Scan | 20,3 | 0 | 0 | **14** | **782** |
+| ∞ | Welsh-Powell | **19,3** | 0 | 0 | 65 | 4.425 |
+| 8 | Linear Scan | 8 | **3.042** | 188.336 | **13** | **782** |
+| 8 | Linear Scan + Knapsack | 8 | 5.157 | **18.924** | 24 | 783 |
+| 8 | Welsh-Powell | 8 | 8.118 | 413.106 | 53 | 4.425 |
+| 16 | Linear Scan | 16 | 49 | 2.994 | **11** | **782** |
+| 16 | Linear Scan + Knapsack | 16 | 51 | **98** | 12 | 785 |
+| 16 | Welsh-Powell | 16 | **34** | 1.739 | 58 | 4.425 |
 
 ![Çalışma süresi](results/plots/time.png)
 ![Bellek](results/plots/memory.png)
@@ -171,9 +171,9 @@ değeri buldu; Linear Scan 45'inde.
 
 ### Yorum
 
-1. **Hız ve bellek: Linear Scan.** Grafik kurmadığı için Welsh-Powell'den ~4 kat hızlı
+1. **Hız ve bellek: Linear Scan.** Grafik kurmadığı için Welsh-Powell'den 4-5 kat hızlı
    ve ~5,7 kat az bellek kullanıyor (50.000 aralıkta 0,8 MB'a karşı 4,4 MB). Welsh-Powell'in
-   süresinin %72'si çakışma grafiğinin kurulumu; bellek farkı da grafiğin O(V + E)
+   süresinin %75'i çakışma grafiğinin kurulumu; bellek farkı da grafiğin O(V + E)
    boyutundan geliyor. Üç yöntem de pratikte n log n gibi büyüyor.
 2. **Register sayısı: Welsh-Powell.** Grafiği gördüğü için yaşam aralığındaki boşluklarda
    register paylaştırabiliyor; sınırsız k'da Linear Scan'den 1 register az kullanıyor ve
@@ -186,7 +186,7 @@ değeri buldu; Linear Scan 45'inde.
    ve spill maliyetini aynı anda en aza indiren tek bir yöntem yok. En az spill sayısı
    k=8'de Linear Scan'de, k=16'da Welsh-Powell'de.
 4. **Backtracking kesin ama üstel.** Ortalama süre n=10'da mikrosaniyeler düzeyindeyken
-   n=35'te ~0,8 s'ye (en kötü 3,4 s) çıkıyor ve bazı örneklerde 100 milyon düğüm sınırı
+   n=35'te ~0,7 s'ye (en kötü 3,4 s) çıkıyor ve bazı örneklerde 100 milyon düğüm sınırı
    aşılıyor. Bu yüzden yalnızca küçük örneklerde referans olarak kullanılabiliyor. Bu
    referansa göre en iyi açgözlü yöntem Linear Scan + Knapsack (optimalin 1,01-2,07
    katı); düz Linear Scan (4,1-21 katı) ve Welsh-Powell (1,5-26 katı) k küçükken çok

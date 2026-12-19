@@ -2,14 +2,14 @@
 
 | k | algoritma | register | spill sayısı | spill maliyeti | süre (ms) | bellek (KB) |
 |---|---|---:|---:|---:|---:|---:|
-| ∞ | Linear Scan | 20.3 | 0 | 0 | 15 | 782 |
-| ∞ | Welsh-Powell | 19.3 | 0 | 0 | 62 | 4425 |
-| 8 | Linear Scan | 8.0 | 3042 | 188336 | 16 | 782 |
-| 8 | Linear Scan + Knapsack | 8.0 | 5157 | 18924 | 26 | 783 |
-| 8 | Welsh-Powell | 8.0 | 8118 | 413106 | 58 | 4425 |
-| 16 | Linear Scan | 16.0 | 49 | 2994 | 14 | 782 |
-| 16 | Linear Scan + Knapsack | 16.0 | 51 | 98 | 15 | 785 |
-| 16 | Welsh-Powell | 16.0 | 34 | 1739 | 67 | 4425 |
+| ∞ | Linear Scan | 20.3 | 0 | 0 | 14 | 782 |
+| ∞ | Welsh-Powell | 19.3 | 0 | 0 | 65 | 4425 |
+| 8 | Linear Scan | 8.0 | 3042 | 188336 | 13 | 782 |
+| 8 | Linear Scan + Knapsack | 8.0 | 5157 | 18924 | 24 | 783 |
+| 8 | Welsh-Powell | 8.0 | 8118 | 413106 | 53 | 4425 |
+| 16 | Linear Scan | 16.0 | 49 | 2994 | 11 | 782 |
+| 16 | Linear Scan + Knapsack | 16.0 | 51 | 98 | 12 | 785 |
+| 16 | Welsh-Powell | 16.0 | 34 | 1739 | 58 | 4425 |
 
 ## Küçük deney — optimal çözüme oran (Σ maliyet / Σ optimal)
 
