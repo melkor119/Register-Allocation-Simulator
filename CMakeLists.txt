@@ -19,6 +19,8 @@ endif()
 add_library(regalloc
   src/model.cpp
   src/generator.cpp
+  src/graph.cpp
+  src/linear_scan.cpp
 )
 target_include_directories(regalloc PUBLIC include)
 
@@ -27,6 +29,7 @@ enable_testing()
 add_executable(regalloc_tests
   tests/test_runner.cpp
   tests/test_basics.cpp
+  tests/test_allocators.cpp
 )
 target_link_libraries(regalloc_tests PRIVATE regalloc)
 add_test(NAME regalloc_tests COMMAND regalloc_tests)
