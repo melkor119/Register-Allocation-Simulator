@@ -4,6 +4,7 @@
 #include "regalloc/generator.hpp"
 #include "regalloc/graph.hpp"
 #include "regalloc/linear_scan.hpp"
+#include "regalloc/welsh_powell.hpp"
 #include "test_main.hpp"
 
 using namespace ra;
@@ -49,4 +50,39 @@ TEST(linear_scan_unlimited_uses_hull_pressure) {
     // Aralıkları tek parça gördüğü için tam olarak bu kadar register kullanır.
     CHECK_EQ(a.registersUsed(), maxPressure(hull(vs)));
     CHECK(a.registersUsed() >= maxPressure(vs));
+}
+
+TEST(welsh_powell_valid) {
+    for (int seed = 0; seed < 5; ++seed) {
+        auto vs = generate(1500, seed);
+        auto g = buildInterference(vs);
+        for (int k : {kUnlimited, 4, 8, 16}) {
+            auto a = welshPowell(vs, k, g);
+            CHECK(validate(vs, a, g).empty());
+            if (k == kUnlimited) {
+                CHECK_EQ(a.spillCount(), 0);
+                CHECK(a.registersUsed() >= maxPressure(vs));
+            } else {
+                CHECK(a.registersUsed() <= k);
+            }
+        }
+    }
+}
+
+TEST(welsh_powell_builds_graph_itself) {
+    auto vs = generate(500, 9);
+    auto a = welshPowell(vs, 8);
+    auto b = welshPowell(vs, 8, buildInterference(vs));
+    CHECK_EQ(a.spillCost, b.spillCost);
+    CHECK(a.graphMs >= 0.0);
+}
+
+TEST(welsh_powell_classic_c5) {
+    // 5'lik döngü (C5) 3 renk ister; kenarsız graf 1 renk.
+    std::vector<Variable> vs;
+    for (int i = 0; i < 5; ++i) vs.push_back(Variable{i, {{i, i + 1}}});
+    Graph c5(5), empty(5);
+    for (int i = 0; i < 5; ++i) c5[i] = {(i + 4) % 5, (i + 1) % 5};
+    CHECK_EQ(welshPowell(vs, kUnlimited, c5).registersUsed(), 3);
+    CHECK_EQ(welshPowell(vs, kUnlimited, empty).registersUsed(), 1);
 }

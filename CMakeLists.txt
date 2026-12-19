@@ -21,6 +21,7 @@ add_library(regalloc
   src/generator.cpp
   src/graph.cpp
   src/linear_scan.cpp
+  src/welsh_powell.cpp
 )
 target_include_directories(regalloc PUBLIC include)
 
