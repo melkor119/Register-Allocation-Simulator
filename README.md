@@ -176,6 +176,43 @@ makineye göre değişir, oranlar anlamlıdır.)
 ![Spill maliyeti](results/plots/spill_cost.png)
 ![Sınırsız k'da register sayısı](results/plots/registers_unlimited.png)
 
+### Teorik ve deneysel karmaşıklık
+
+Ölçülen büyümenin Big-O beklentisiyle karşılaştırması (n = 1.000–50.000; daha küçük
+n'lerde sabit maliyetler baskın olduğu için dışarıda bırakıldı). **Artış**, n = 50.000
+değerinin n = 1.000 değerine oranıdır (n 50 kat büyüyor). **Üs**, log-log grafikte en
+küçük kareler eğimidir: 1,00 doğrusal büyüme demektir; n log n bu aralıkta ~1,11
+eğimine karşılık gelir.
+
+| Algoritma | k | Teorik zaman | Süre artışı | Süre üssü | Teorik bellek | Bellek artışı | Bellek üssü |
+|---|---|---|---:|---:|---|---:|---:|
+| *referans: n* | | O(n) | 50× | 1,00 | O(n) | 50× | 1,00 |
+| *referans: n log n* | | O(n log n) | 78× | 1,11 | | | |
+| Linear Scan | ∞ | O(n log n + n·k) | 105× | 1,19 | O(n + k) | 49× | 1,00 |
+| Linear Scan | 8 | O(n log n + n·k) | 97× | 1,15 | O(n + k) | 49× | 0,99 |
+| Linear Scan | 16 | O(n log n + n·k) | 96× | 1,16 | O(n + k) | 49× | 1,00 |
+| Linear Scan + Knapsack | 8 | O(n log n + n·k²) | 74× | 1,08 | O(n + k²) | 46× | 0,98 |
+| Linear Scan + Knapsack | 16 | O(n log n + n·k²) | 100× | 1,17 | O(n + k²) | 49× | 0,99 |
+| Welsh-Powell | ∞ | O(S log S + E + V·k) | 56× | 1,03 | O(V + E) | 49× | 0,99 |
+| Welsh-Powell | 8 | O(S log S + E + V·k) | 52× | 1,00 | O(V + E) | 49× | 0,99 |
+| Welsh-Powell | 16 | O(S log S + E + V·k) | 56× | 1,04 | O(V + E) | 49× | 0,99 |
+
+* **Bellek teoriyle birebir uyuşuyor:** bütün üsler ~1,00. Welsh-Powell'in O(V + E)
+  belleği de burada doğrusal büyüyor, çünkü üreteç register baskısını n'den bağımsız
+  tuttuğu için kenar sayısı da doğrusal artıyor (E: 4.962 → 261.955, 53×, üs 1,01).
+  Fark sabit çarpanda: Welsh-Powell aynı n için ~5,7 kat fazla bellek kullanıyor.
+* **Welsh-Powell'in süresi neredeyse doğrusal (üs 1,00–1,04).** Süreye en çok giren
+  grafik kurulumunun E terimi doğrusal; parçaları sıralamanın log n çarpanı bu aralıkta
+  belirgin bir fark yaratmıyor. Bu, O(S log S + E) ile tutarlı.
+* **Linear Scan n log n'den biraz hızlı büyüyor (üs 1,15–1,19, beklenen ~1,11).** k sabit
+  olduğu için O(n · k) terimi doğrusal; aradaki fark büyük olasılıkla bellek hiyerarşisinden
+  kaynaklanıyor. n = 1.000'de bütün veri işlemci önbelleğine sığıyor; n = 50.000'de ise
+  her değişkenin parça listesi ayrı bir heap bloğunda olduğundan önbellek kaçırmaları
+  artıyor. Bu bir açıklama denemesidir, ayrıca ölçülmedi.
+* **Linear Scan + Knapsack:** knapsack yalnızca spill anında çalışır ve spill sayısı n ile
+  doğrusal artar; k sabit olduğundan karar başına O(k²) maliyet toplam büyümeyi
+  değiştirmiyor (üs 1,08–1,17).
+
 ### Küçük örnekler: optimal çözüme göre kalite
 
 Oran = açgözlü yöntemin toplam spill maliyeti / backtracking'in optimal maliyeti

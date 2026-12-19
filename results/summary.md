@@ -38,3 +38,23 @@
 | 25 | 7.00 | 7.50 | 7.10 | 7.10 |
 | 30 | 7.80 | 8.10 | 7.80 | 7.80 |
 | 35 | 8.30 | 8.80 | 8.30 | 8.30 |
+
+## Teorik ve deneysel karmaşıklık (n = 1.000–50.000)
+
+Artış = n=50.000 değerinin n=1.000 değerine oranı; üs = log-log en küçük kareler eğimi (1.00 doğrusal).
+
+| algoritma | k | teorik zaman | süre artışı | süre üssü | teorik bellek | bellek artışı | bellek üssü |
+|---|---|---|---:|---:|---|---:|---:|
+| *referans: n* | | O(n) | 50× | 1.00 | O(n) | 50× | 1.00 |
+| *referans: n log n* | | O(n log n) | 78× | 1.11 | | | |
+| Linear Scan | ∞ | O(n log n + n·k) | 105× | 1.19 | O(n + k) | 49× | 1.00 |
+| Linear Scan | 8 | O(n log n + n·k) | 97× | 1.15 | O(n + k) | 49× | 0.99 |
+| Linear Scan | 16 | O(n log n + n·k) | 96× | 1.16 | O(n + k) | 49× | 1.00 |
+| Linear Scan + Knapsack | 8 | O(n log n + n·k²) | 74× | 1.08 | O(n + k²) | 46× | 0.98 |
+| Linear Scan + Knapsack | 16 | O(n log n + n·k²) | 100× | 1.17 | O(n + k²) | 49× | 0.99 |
+| Welsh-Powell | ∞ | O(S log S + E + V·k) | 56× | 1.03 | O(V + E) | 49× | 0.99 |
+| Welsh-Powell | 8 | O(S log S + E + V·k) | 52× | 1.00 | O(V + E) | 49× | 0.99 |
+| Welsh-Powell | 16 | O(S log S + E + V·k) | 56× | 1.04 | O(V + E) | 49× | 0.99 |
+
+Çakışma kenarı sayısı E: 4962 → 261955 (53×, üs 1.01).
+

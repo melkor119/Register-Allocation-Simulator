@@ -11,6 +11,7 @@ Gerekli: matplotlib (pip install matplotlib)
 from __future__ import annotations
 
 import csv
+import math
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -182,6 +183,63 @@ def _quality_ratio(rows, k):
             for alg, by_n in sums.items()}
 
 
+THEORY = {
+    "linear_scan": ("O(n log n + n·k)", "O(n + k)"),
+    "linear_scan_knapsack": ("O(n log n + n·k²)", "O(n + k²)"),
+    "welsh_powell": ("O(S log S + E + V·k)", "O(V + E)"),
+}
+
+
+def _loglog_slope(xs, ys):
+    """log(y) = a + b·log(x) en küçük kareler eğimi b (deneysel büyüme üssü)."""
+    lx = [math.log(x) for x in xs]
+    ly = [math.log(y) for y in ys]
+    mx, my = mean(lx), mean(ly)
+    return sum((a - mx) * (b - my) for a, b in zip(lx, ly)) / sum((a - mx) ** 2 for a in lx)
+
+
+def complexity_table(large: list[dict], n_min: int = 1000) -> list[str]:
+    """Teorik karmaşıklık ile ölçülen büyümeyi karşılaştıran Markdown tablo satırları.
+
+    Çok küçük n'lerde sabit maliyetler baskın olduğundan n >= n_min alınır.
+    """
+    acc = defaultdict(lambda: defaultdict(list))
+    for r in large:
+        if int(r["n"]) >= n_min:
+            acc[(r["algorithm"], r["k"])][int(r["n"])].append(r)
+    sizes = sorted({int(r["n"]) for r in large if int(r["n"]) >= n_min})
+    lo, hi = sizes[0], sizes[-1]
+    nlogn = [n * math.log(n) for n in sizes]
+    lines = [f"## Teorik ve deneysel karmaşıklık (n = {lo:,}–{hi:,})".replace(",", "."), "",
+             f"Artış = n={hi:,} değerinin n={lo:,} değerine oranı; üs = log-log en küçük kareler "
+             "eğimi (1,00 doğrusal).".replace(",", "."), "",
+             "| algoritma | k | teorik zaman | süre artışı | süre üssü | teorik bellek | bellek artışı | bellek üssü |",
+             "|---|---|---|---:|---:|---|---:|---:|",
+             f"| *referans: n* | | O(n) | {hi / lo:.0f}× | 1.00 | O(n) | {hi / lo:.0f}× | 1.00 |",
+             f"| *referans: n log n* | | O(n log n) | {nlogn[-1] / nlogn[0]:.0f}× | "
+             f"{_loglog_slope(sizes, nlogn):.2f} | | | |"]
+    for alg in ("linear_scan", "linear_scan_knapsack", "welsh_powell"):
+        for k in ("inf", "8", "16"):
+            by_n = acc.get((alg, k))
+            if not by_n:
+                continue
+            ns = sorted(by_n)
+            t = [mean(float(r["time_ms"]) for r in by_n[n]) for n in ns]
+            m = [mean(float(r["peak_kb"]) for r in by_n[n]) for n in ns]
+            tt, tm = THEORY[alg]
+            lines.append(f"| {STYLE[alg][2]} | {'∞' if k == 'inf' else k} | {tt} | {t[-1] / t[0]:.0f}× | "
+                         f"{_loglog_slope(ns, t):.2f} | {tm} | {m[-1] / m[0]:.0f}× | "
+                         f"{_loglog_slope(ns, m):.2f} |")
+    edges = defaultdict(list)
+    for r in large:
+        if int(r["n"]) >= n_min:
+            edges[int(r["n"])].append(float(r["edges"]))
+    e = [mean(edges[n]) for n in sizes]
+    lines += ["", f"Çakışma kenarı sayısı E: {e[0]:.0f} → {e[-1]:.0f} ({e[-1] / e[0]:.0f}×, üs "
+                  f"{_loglog_slope(sizes, e):.2f}).", ""]
+    return lines
+
+
 def summary_table(large: list[dict], small: list[dict]) -> str:
     """Grafiklerin tablo görünümü (Markdown)."""
     nmax = max(int(r["n"]) for r in large)
@@ -229,6 +287,7 @@ def summary_table(large: list[dict], small: list[dict]) -> str:
             vals = [float(r["registers_used"]) for r in rs if r["algorithm"] == alg]
             cells.append(f"{mean(vals):.2f}" if vals else "–")
         lines.append(f"| {n} | {lb:.2f} | " + " | ".join(cells) + " |")
+    lines += [""] + complexity_table(large)
     return "\n".join(lines) + "\n"
 
 
