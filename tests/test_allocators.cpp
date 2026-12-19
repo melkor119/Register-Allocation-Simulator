@@ -1,6 +1,8 @@
+#include <functional>
 #include <set>
 #include <vector>
 
+#include "regalloc/backtracking.hpp"
 #include "regalloc/generator.hpp"
 #include "regalloc/graph.hpp"
 #include "regalloc/linear_scan.hpp"
@@ -85,4 +87,90 @@ TEST(welsh_powell_classic_c5) {
     for (int i = 0; i < 5; ++i) c5[i] = {(i + 4) % 5, (i + 1) % 5};
     CHECK_EQ(welshPowell(vs, kUnlimited, c5).registersUsed(), 3);
     CHECK_EQ(welshPowell(vs, kUnlimited, empty).registersUsed(), 1);
+}
+
+namespace {
+
+// Tüm atamaları dener (yalnızca çok küçük örnekler için).
+double bruteForceMinSpill(const std::vector<Variable>& vs, const Graph& g, int k) {
+    std::vector<std::vector<RegAssign>> options(vs.size());
+    for (size_t i = 0; i < vs.size(); ++i) {
+        options[i].push_back(RegAssign{});
+        for (int a = 0; a < k; ++a) {
+            if (vs[i].width == 1) options[i].push_back(RegAssign::of(a));
+            else
+                for (int b = a + 1; b < k; ++b) options[i].push_back(RegAssign::of(a, b));
+        }
+    }
+    std::vector<RegAssign> cur(vs.size());
+    double best = 1e18;
+    std::function<void(size_t, double)> rec = [&](size_t i, double cost) {
+        if (cost >= best) return;
+        if (i == vs.size()) { best = cost; return; }
+        for (const auto& o : options[i]) {
+            bool ok = true;
+            for (int w : g[i])
+                if (w < static_cast<int>(i))
+                    for (int x = 0; x < o.count; ++x)
+                        for (int y = 0; y < cur[w].count; ++y) ok &= o.reg[x] != cur[w].reg[y];
+            if (!ok) continue;
+            cur[i] = o;
+            rec(i + 1, cost + (o.spilled() ? vs[i].spillCost : 0.0));
+        }
+        cur[i] = RegAssign{};
+    };
+    rec(0, 0.0);
+    return best;
+}
+
+}  // namespace
+
+TEST(backtracking_matches_brute_force) {
+    GeneratorOptions opt;
+    opt.density = 2.0;
+    opt.wideRatio = 0.3;
+    for (int seed = 0; seed < 15; ++seed) {
+        auto vs = generate(8, seed, opt);
+        auto g = buildInterference(vs);
+        for (int k : {2, 3}) {
+            auto bt = backtrackingMinSpill(vs, k, g);
+            CHECK(bt.optimal);
+            CHECK(validate(vs, bt, g).empty());
+            CHECK_EQ(bt.spillCost, bruteForceMinSpill(vs, g, k));
+        }
+    }
+}
+
+TEST(backtracking_never_worse_than_greedy) {
+    for (int seed = 0; seed < 6; ++seed) {
+        auto vs = generate(18, seed);
+        auto g = buildInterference(vs);
+        for (int k : {3, 4}) {
+            auto ls = linearScan(vs, k);
+            auto wp = welshPowell(vs, k, g);
+            const Allocation& init = ls.spillCost <= wp.spillCost ? ls : wp;
+            auto bt = backtrackingMinSpill(vs, k, g, &init);
+            CHECK(validate(vs, bt, g).empty());
+            CHECK(bt.spillCost <= init.spillCost);
+        }
+    }
+}
+
+TEST(backtracking_min_registers) {
+    for (int seed = 0; seed < 6; ++seed) {
+        auto vs = generate(20, seed);
+        auto g = buildInterference(vs);
+        auto wp = welshPowell(vs, kUnlimited, g);
+        auto bt = backtrackingMinRegisters(vs, g, &wp);
+        CHECK(validate(vs, bt, g).empty());
+        CHECK_EQ(bt.spillCount(), 0);
+        CHECK(bt.registersUsed() >= maxPressure(vs));
+        CHECK(bt.registersUsed() <= wp.registersUsed());
+    }
+    // C5 tek genişlikte 3 register ister (klik alt sınırı 1 olsa bile).
+    std::vector<Variable> c5v;
+    for (int i = 0; i < 5; ++i) c5v.push_back(Variable{i, {{i, i + 1}}});
+    Graph c5(5);
+    for (int i = 0; i < 5; ++i) c5[i] = {(i + 4) % 5, (i + 1) % 5};
+    CHECK_EQ(backtrackingMinRegisters(c5v, c5).registersUsed(), 3);
 }

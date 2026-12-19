@@ -22,6 +22,7 @@ add_library(regalloc
   src/graph.cpp
   src/linear_scan.cpp
   src/welsh_powell.cpp
+  src/backtracking.cpp
 )
 target_include_directories(regalloc PUBLIC include)
 
