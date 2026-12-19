@@ -17,6 +17,7 @@ using Graph = std::vector<std::vector<int>>;  // komşuluk listeleri
 // Süpürme doğrusu (sweep line): tüm parçalar başlangıca göre sıralanır, her yeni
 // parça o anda aktif olan parçaların sahipleriyle çakışır.
 // Zaman O(S log S + E), S = parça sayısı, E = kenar sayısı.
+// Bellek O(S + E): parça listesi ve komşuluk listeleri.
 Graph buildInterference(const std::vector<Variable>& vars);
 
 long long edgeCount(const Graph& g);

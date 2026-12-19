@@ -10,7 +10,10 @@
 // Register'da kalanların toplam değeri en büyüklenir; geri kalanlar spill edilir.
 // Tüm genişlikler 1 olsaydı en değerli k tanesini seçmek yeterdi; register
 // çiftleri (width=2) yüzünden açgözlü seçim yanılabilir, DP ise yerel olarak
-// optimaldir. Eşya sayısı en fazla k+1 olduğundan her karar O(k²) sürer.
+// optimaldir.
+//
+// Zaman ve bellek: m eşya ve k kapasite için O(m · k). Eşya sayısı en fazla k+1
+// olduğundan her spill kararı O(k²) zaman ve O(k²) bellek (DP tablosu) kullanır.
 #pragma once
 
 #include <vector>

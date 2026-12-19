@@ -37,13 +37,33 @@ denktir; genel graflarda k-boyama **NP-zordur** (Chaitin, 1981).
 
 ## Algoritmalar ve tasarım yaklaşımları
 
-| Algoritma | Yaklaşım | Görevi | Karmaşıklık | Dosya |
-|---|---|---|---|---|
-| **Merge Sort** | Böl ve yönet | Aralıkları başlangıca, düğümleri dereceye göre sıralar | O(n log n) | [merge_sort.hpp](include/regalloc/merge_sort.hpp) |
-| **Linear Scan** | Açgözlü | Sıralı aralıkları tek geçişte register'lara atar; yer yoksa en geç biteni spill eder | O(n log n + n·k) | [linear_scan.cpp](src/linear_scan.cpp) |
-| **Welsh-Powell** | Açgözlü | Çakışma grafiğini derece sırasıyla boyar; uygun renk yoksa spill | O(V log V + E + V·k) + grafik kurulumu | [welsh_powell.cpp](src/welsh_powell.cpp) |
-| **Backtracking** | Geri izleme (dal-sınır) | Küçük örneklerde optimal çözümü bulur; açgözlülerin kalitesini ölçmek için referans | Üstel, O((k+1)^n) | [backtracking.cpp](src/backtracking.cpp) |
-| **0/1 Knapsack** | Dinamik programlama | Register yetmediğinde hangi değişkenlerin register'da kalacağını seçer | Karar başına O(k²) | [knapsack.cpp](src/knapsack.cpp) |
+| Algoritma | Yaklaşım | Görevi | Zaman | Ek bellek | Dosya |
+|---|---|---|---|---|---|
+| **Merge Sort** | Böl ve yönet | Aralıkları başlangıca, düğümleri dereceye göre sıralar | O(n log n) | O(n) | [merge_sort.hpp](include/regalloc/merge_sort.hpp) |
+| **Linear Scan** | Açgözlü | Sıralı aralıkları tek geçişte register'lara atar; yer yoksa en geç biteni spill eder | O(n log n + n·k) | O(n + k) | [linear_scan.cpp](src/linear_scan.cpp) |
+| **Welsh-Powell** | Açgözlü | Çakışma grafiğini derece sırasıyla boyar; uygun renk yoksa spill | O(V log V + E + V·k) + grafik kurulumu | O(V + E) | [welsh_powell.cpp](src/welsh_powell.cpp) |
+| **Backtracking** | Geri izleme (dal-sınır) | Küçük örneklerde optimal çözümü bulur; açgözlülerin kalitesini ölçmek için referans | Üstel, O((k+1)^n) | O(n · c) | [backtracking.cpp](src/backtracking.cpp) |
+| **0/1 Knapsack** | Dinamik programlama | Register yetmediğinde hangi değişkenlerin register'da kalacağını seçer | Karar başına O(k²) | Karar başına O(k²) | [knapsack.cpp](src/knapsack.cpp) |
+
+n = V = değişken sayısı, E = çakışma kenarı sayısı, S = yaşam aralığı parçası sayısı,
+k = register sayısı, c = en büyük klik (aynı anda canlı değişken) sayısı.
+"Ek bellek" girdinin kendisini saymaz.
+
+**Bellek karmaşıklığının ayrıntısı:**
+
+* **Merge Sort:** O(n) boyutunda tek bir yardımcı dizi + O(log n) özyineleme yığını.
+* **Çakışma grafiği:** O(S + E) — parça listesi ve komşuluk listeleri; aktif parça
+  yığını en fazla en yüksek register baskısı kadardır.
+* **Linear Scan:** O(n) sıra dizisi ve register tablosu + O(k) serbest register yığını
+  ve aktif liste. Ölçülen değer bununla uyumlu: n = 50.000'de ~0,8 MB.
+* **Welsh-Powell:** O(V + E) çakışma grafiği + O(V) sıra dizisi ve register tablosu +
+  O(k) "kullanılan register" işaret dizisi. Linear Scan'den fazla bellek kullanmasının
+  sebebi grafiktir (n = 50.000'de ~4,4 MB).
+* **Backtracking:** O(n) register maskesi + O(n) derinlikli özyineleme + alt sınır için
+  O(n · c) klik listesi (c ≤ n olduğundan en kötü O(n²)). Arama uzayı üstel olsa da
+  bellek polinomdur: yalnızca o anki yol tutulur.
+* **0/1 Knapsack:** Her spill kararında (k+2) × (k+1) boyutlu DP tablosu, yani O(k²);
+  karar bitince serbest bırakılır. Linear Scan + Knapsack toplamda O(n + k²).
 
 Register atamasını **üç farklı yöntem** yapar (Linear Scan, Welsh-Powell,
 Backtracking); Knapsack, Linear Scan'in spill kararını değiştiren dördüncü bir

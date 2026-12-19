@@ -10,6 +10,8 @@
 // register paylaşma fırsatlarını kaçırabilir — yani yaklaşık bir çözümdür.
 //
 // Zaman: O(n log n) sıralama + O(n · k) tarama.
+// Bellek: O(n) sıra dizisi ve register tablosu + O(k) serbest register yığını ve
+// aktif liste, yani O(n + k).
 #pragma once
 
 #include <functional>

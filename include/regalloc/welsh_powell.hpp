@@ -12,6 +12,8 @@
 //
 // k register yetmediğinde uygun register bulunamayan değişken spill edilir.
 // Zaman: O(V log V + E + V·k), grafik kurulumu hariç.
+// Bellek: O(V + E) çakışma grafiği + O(V) sıra dizisi ve register tablosu + O(k)
+// işaret dizisi.
 #pragma once
 
 #include <vector>

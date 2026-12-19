@@ -4,8 +4,9 @@
 // (Linear Scan'in ön koşulu). Welsh-Powell'de düğümleri dereceye göre, çakışma
 // grafiği kurulurken de parçaları sıralamak için aynı fonksiyon kullanılır.
 //
-// Kararlıdır (eşit anahtarlar özgün sırasını korur); her durumda O(n log n)
-// zaman ve O(n) ek bellek kullanır.
+// Kararlıdır (eşit anahtarlar özgün sırasını korur).
+// Zaman: her durumda O(n log n).
+// Bellek: O(n) yardımcı dizi + O(log n) özyineleme yığını.
 #pragma once
 
 #include <cstddef>

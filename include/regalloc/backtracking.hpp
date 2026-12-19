@@ -21,6 +21,10 @@
 //     bu yüzden yeni register gerektiğinde yalnızca sıradaki ilk boş numara denenir.
 //   * Düğüm sınırı (nodeLimit) aşılırsa arama durur ve sonuç "optimal
 //     kanıtlanmadı" olarak işaretlenir.
+//
+// Zaman: en kötü O((k+1)^n · n) (her düğümde komşu maskeleri ve alt sınır).
+// Bellek: O(n) register maskesi + O(n) derinlikli özyineleme + O(n · c) klik listesi
+// (c = en büyük klik). Arama uzayı üstel olsa da yalnızca o anki yol tutulur.
 #pragma once
 
 #include <vector>
