@@ -111,7 +111,8 @@ private:
     // Bir klikte register'da tutulan + henüz karar verilmemiş değişkenlerin toplam
     // genişliği k'yı aşıyorsa, karar verilmemişlerden en az o fazlalık kadar
     // genişlik spill edilmelidir; bunun en ucuz (kesirli) maliyeti bir alt sınırdır.
-    // Klikler örtüşebildiği için toplam değil maksimum alınır.
+    // Klikler örtüşebildiğinden yalnızca ortak üyesi olmayan (ayrık) kliklerin
+    // sınırları toplanır; ayrık aile buildCliques()'te seçilir.
     double lowerBound(int i) const {
         double sum = 0.0;
         for (int ci : disjoint_) sum += cliqueBound(cliques_[ci], i);
