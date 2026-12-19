@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -23,6 +24,9 @@ public:
             if (vars[a].start() != vars[b].start()) return vars[a].start() < vars[b].start();
             return vars[a].spillCost > vars[b].spillCost;
         });
+        pos_.resize(vars.size());
+        for (size_t i = 0; i < order_.size(); ++i) pos_[order_[i]] = static_cast<int>(i);
+        buildCliques();
     }
 
     // Maliyeti upperBound'dan kesin küçük bir çözüm arar. Dönüş: çözüm bulundu mu.
@@ -44,6 +48,76 @@ public:
     const std::vector<Mask>& bestMasks() const { return bestMasks_; }
 
 private:
+    // Her parça başlangıcında canlı olan değişkenler bir klik oluşturur. Alt sınır
+    // için bu klikler bir kez hesaplanır; üyeler maliyet/genişlik oranına göre
+    // artan sırada tutulur (kesirli knapsack için).
+    void buildCliques() {
+        std::vector<int> points;
+        for (const auto& v : vars_)
+            for (const auto& s : v.segments) points.push_back(s.start);
+        std::sort(points.begin(), points.end());
+        points.erase(std::unique(points.begin(), points.end()), points.end());
+        for (int t : points) {
+            std::vector<int> members;
+            for (const auto& v : vars_)
+                for (const auto& s : v.segments)
+                    if (s.start <= t && t < s.end) {
+                        members.push_back(v.id);
+                        break;
+                    }
+            if (members.size() < 2) continue;
+            std::sort(members.begin(), members.end(), [&](int a, int b) {
+                return vars_[a].spillCost / vars_[a].width < vars_[b].spillCost / vars_[b].width;
+            });
+            cliques_.push_back(std::move(members));
+        }
+        std::sort(cliques_.begin(), cliques_.end());
+        cliques_.erase(std::unique(cliques_.begin(), cliques_.end()), cliques_.end());
+        // Ortak üyesi olmayan kliklerin alt sınırları toplanabilir: büyükten küçüğe
+        // açgözlü seçimle ayrık bir klik ailesi kur.
+        std::vector<int> idx(cliques_.size());
+        for (size_t i = 0; i < idx.size(); ++i) idx[i] = static_cast<int>(i);
+        std::sort(idx.begin(), idx.end(),
+                  [&](int a, int b) { return cliques_[a].size() > cliques_[b].size(); });
+        std::vector<char> used(vars_.size(), 0);
+        for (int ci : idx) {
+            bool disjoint = true;
+            for (int v : cliques_[ci]) disjoint &= !used[v];
+            if (!disjoint) continue;
+            for (int v : cliques_[ci]) used[v] = 1;
+            disjoint_.push_back(ci);
+        }
+    }
+
+    // Tek bir klik için gereken en ucuz (kesirli) spill maliyeti; olanaksızsa sonsuz.
+    double cliqueBound(const std::vector<int>& c, int i) const {
+        int excess = -k_;
+        for (int v : c)
+            if (pos_[v] >= i || masks_[v] != 0) excess += vars_[v].width;
+        if (excess <= 0) return 0.0;
+        if (!allowSpill_) return std::numeric_limits<double>::infinity();
+        double cost = 0.0;
+        for (int v : c) {
+            if (pos_[v] < i) continue;
+            int take = std::min(excess, vars_[v].width);
+            cost += vars_[v].spillCost * take / vars_[v].width;
+            excess -= take;
+            if (excess == 0) break;
+        }
+        return cost;
+    }
+
+    // Kalan kararlar için kabul edilebilir (iyimser) bir maliyet alt sınırı.
+    // Bir klikte register'da tutulan + henüz karar verilmemiş değişkenlerin toplam
+    // genişliği k'yı aşıyorsa, karar verilmemişlerden en az o fazlalık kadar
+    // genişlik spill edilmelidir; bunun en ucuz (kesirli) maliyeti bir alt sınırdır.
+    // Klikler örtüşebildiği için toplam değil maksimum alınır.
+    double lowerBound(int i) const {
+        double sum = 0.0;
+        for (int ci : disjoint_) sum += cliqueBound(cliques_[ci], i);
+        return sum;
+    }
+
     void assign(int i, double cost, int vid, Mask bits, int newOpened) {
         masks_[vid] = bits;
         solve(i + 1, cost, newOpened);
@@ -56,6 +130,7 @@ private:
             aborted_ = true;
             return;
         }
+        if (cost + lowerBound(i) >= best_) return;
         if (i == static_cast<int>(order_.size())) {
             best_ = cost;
             bestMasks_ = masks_;
@@ -98,6 +173,9 @@ private:
     const Graph& g_;
     long long nodeLimit_;
     std::vector<int> order_;
+    std::vector<int> pos_;                    // order_ içindeki konum
+    std::vector<std::vector<int>> cliques_;
+    std::vector<int> disjoint_;               // birbirinden ayrık klikler
     int k_ = 0;
     bool allowSpill_ = true;
     double best_ = 0.0;

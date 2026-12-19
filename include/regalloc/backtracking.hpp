@@ -13,6 +13,10 @@
 // Budamalar:
 //   * Sınır: şimdiye kadarki maliyet en iyi çözümü geçemiyorsa dal kesilir.
 //     Başlangıç üst sınırı açgözlü yöntemlerden gelir.
+//   * Alt sınır: her program noktasında canlı değişkenler bir klik oluşturur. Bir
+//     klikte register'da kalabilecek genişlik k'yı aşıyorsa fazlalık spill edilmek
+//     zorundadır; en ucuz (kesirli knapsack) maliyeti bir alt sınırdır. Birbirinden
+//     ayrık kliklerin sınırları toplanır: maliyet + alt sınır >= en iyi ise dal kesilir.
 //   * Simetri kırma: henüz hiç kullanılmamış register'lar birbirinin aynısıdır;
 //     bu yüzden yeni register gerektiğinde yalnızca sıradaki ilk boş numara denenir.
 //   * Düğüm sınırı (nodeLimit) aşılırsa arama durur ve sonuç "optimal
