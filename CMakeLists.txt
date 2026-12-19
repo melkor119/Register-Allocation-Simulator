@@ -24,8 +24,15 @@ add_library(regalloc
   src/welsh_powell.cpp
   src/backtracking.cpp
   src/knapsack.cpp
+  src/memtrack.cpp
+  src/benchmark.cpp
 )
 target_include_directories(regalloc PUBLIC include)
+
+# Komut satırı uygulaması
+add_executable(regalloc_cli app/main.cpp)
+target_link_libraries(regalloc_cli PRIVATE regalloc)
+set_target_properties(regalloc_cli PROPERTIES OUTPUT_NAME regalloc)
 
 # Birim testleri
 enable_testing()
