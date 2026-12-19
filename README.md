@@ -1,14 +1,229 @@
 # Register Allocation Simulator (C++)
 
-Derleyicilerde register tahsisi (register allocation) problemini farklı algoritma
-tasarım yaklaşımlarıyla çözüp karşılaştıran C++ simülatörü.
+Derleyicilerde **register tahsisi** (register allocation) problemini dört farklı
+algoritma tasarım yaklaşımıyla çözen ve karşılaştıran bir C++17 simülatörü.
 
-> Çalışma devam ediyor: algoritmalar adım adım ekleniyor.
+## Problem
 
-## Derleme ve testler
+Bir programdaki her değişkenin bir **yaşam aralığı** vardır: tanımlandığı andan son
+kullanıldığı ana kadar. Bu aralıklar sınırlı sayıdaki (k adet) CPU register'ına
+yerleştirilir.
+
+* Aynı anda canlı olan iki değişken aynı register'ı paylaşamaz.
+* Register'a sığmayan değişkenler belleğe taşınır (**spill**); her spill, belleğe
+  yazma/okuma komutları yüzünden bir maliyet doğurur.
+* Amaç: spill sayısını ve toplam spill maliyetini en aza indirmek.
+
+Değişkenler düğüm, "aynı anda canlı" ilişkisi kenar olursa **çakışma grafiği**
+(interference graph) elde edilir. Register tahsisi bu grafiği k renkle boyamaya
+denktir; genel graflarda k-boyama **NP-zordur** (Chaitin, 1981).
+
+> **Not — neden boşluklu aralıklar?** Her değişken tek parça bir aralık olsaydı
+> çakışma grafiği bir *aralık grafiği* olurdu; aralık grafikleri mükemmel graflardır ve
+> optimal boyanmaları polinom zamanlıdır (gereken register sayısı = en yüksek register
+> baskısı). Gerçek derleyicilerde ise bir değişkenin yaşam aralığında **boşluklar**
+> (lifetime holes) olur: değişken bir süre ölü olup sonra tekrar canlanır. Boşluklar
+> grafiği genel bir grafa dönüştürür ve problemi gerçekten zorlaştırır. Bu yüzden
+> üreteç değişkenlerin bir kısmına boşluk ekler.
+
+### Model
+
+| Kavram | Bu projedeki karşılığı |
+|---|---|
+| Yaşam aralığı | Bir veya birkaç yarı açık `[start, end)` parçası |
+| Genişlik | 1 veya 2 register (ör. 32-bit makinede 64-bit değer → register çifti) |
+| Spill maliyeti | `kullanım sayısı × 10^döngü derinliği` (Chaitin tarzı tahmin) |
+| Spill modeli | *spill-everywhere*: spill edilen değişken ömrü boyunca bellekte yaşar |
+
+## Algoritmalar ve tasarım yaklaşımları
+
+| Algoritma | Yaklaşım | Görevi | Karmaşıklık | Dosya |
+|---|---|---|---|---|
+| **Merge Sort** | Böl ve yönet | Aralıkları başlangıca, düğümleri dereceye göre sıralar | O(n log n) | [merge_sort.hpp](include/regalloc/merge_sort.hpp) |
+| **Linear Scan** | Açgözlü | Sıralı aralıkları tek geçişte register'lara atar; yer yoksa en geç biteni spill eder | O(n log n + n·k) | [linear_scan.cpp](src/linear_scan.cpp) |
+| **Welsh-Powell** | Açgözlü | Çakışma grafiğini derece sırasıyla boyar; uygun renk yoksa spill | O(V log V + E + V·k) + grafik kurulumu | [welsh_powell.cpp](src/welsh_powell.cpp) |
+| **Backtracking** | Geri izleme (dal-sınır) | Küçük örneklerde optimal çözümü bulur; açgözlülerin kalitesini ölçmek için referans | Üstel, O((k+1)^n) | [backtracking.cpp](src/backtracking.cpp) |
+| **0/1 Knapsack** | Dinamik programlama | Register yetmediğinde hangi değişkenlerin register'da kalacağını seçer | Karar başına O(k²) | [knapsack.cpp](src/knapsack.cpp) |
+
+Register atamasını **üç farklı yöntem** yapar (Linear Scan, Welsh-Powell,
+Backtracking); Knapsack, Linear Scan'in spill kararını değiştiren dördüncü bir
+varyant (`Linear Scan + Knapsack`) üretir. Böylece aynı alt problem farklı tasarım
+yaklaşımlarıyla çözülmüş olur.
+
+Ayrıntılar:
+
+* **Linear Scan** (Poletto & Sarkar, 1999) çakışma grafiğini hiç kurmaz, boşluklu
+  aralıkları tek parça `[ilk başlangıç, son bitiş)` olarak görür. Çok hızlı ve az
+  bellekli, ama boşluklardaki paylaşım fırsatlarını kaçırır ve spill kararında
+  maliyete bakmaz. Spill kararı değiştirilebilir bir politika (`SpillPolicy`) olarak
+  yazıldı; Knapsack varyantı bu noktadan takılır.
+* **Welsh-Powell** düğümleri derece azalan sırada dizip her birine komşularının
+  kullanmadığı en küçük register'ı verir (klasik "renk renk dolaş" anlatımıyla aynı
+  boyamayı üretir). Grafiği gördüğü için boşluklardan yararlanır; bedeli grafiğin
+  kurulum zamanı ve belleğidir.
+* **Backtracking** her değişken için "uygun bir register kümesi" ya da "spill"
+  seçeneklerini dener. Register kümeleri 64-bit maskelerle tutulur. Budamalar:
+  1. açgözlü sonuç başlangıç üst sınırıdır;
+  2. **alt sınır:** her program noktasında canlı değişkenler bir kliktir; bir klikte
+     register'da kalabilecek genişlik k'yı aşıyorsa fazlalığın en ucuz (kesirli
+     knapsack) spill maliyeti bir alt sınırdır. Birbirinden ayrık kliklerin sınırları
+     toplanır ve `maliyet + alt sınır ≥ en iyi` olan dal kesilir;
+  3. simetri kırma — hiç kullanılmamış register'lar birbirinin aynısı olduğundan
+     yalnızca sıradaki ilk yeni register denenir;
+  4. düğüm sınırı aşılırsa sonuç "optimal kanıtlanmadı" diye işaretlenir.
+
+  İki soruyu yanıtlar: k register ile en az spill maliyeti ve spill'siz gereken en az
+  register sayısı.
+* **0/1 Knapsack**: register yetmediği anda o an canlı değişkenler eşya, register
+  sayısı k kapasite, genişlik ağırlık, spill maliyeti değerdir. Register'da kalanların
+  değeri en büyüklenir, kalanlar spill edilir. Register çiftleri yüzünden açgözlü seçim
+  yanılabilir; DP yerel olarak optimaldir.
+
+## Deney düzeni
+
+* **Büyük deney:** n = 100, 500, 1.000, 2.500, 5.000, 10.000, 25.000, 50.000 aralık;
+  k = sınırsız, 8, 16; her boyut için 3 farklı tohum (sonuçlar ortalanır).
+  Backtracking burada çalıştırılmaz.
+* **Küçük deney:** n = 10, 15, 20, 25, 30, 35; k = sınırsız, 3, 4; 10 tohum.
+  Backtracking optimal referans olarak çalışır (düğüm sınırı 100 milyon).
+* **Ölçülenler:** kullanılan register sayısı, spill sayısı, spill maliyeti, süre ve
+  bellek.
+  * Süre `std::chrono::steady_clock` ile ölçülür; tek çalıştırma 50 ms'den kısa
+    sürüyorsa toplam 50 ms dolana kadar tekrarlanıp ortalaması alınır.
+  * Bellek, global `operator new/delete` değiştirilerek ([memtrack.cpp](src/memtrack.cpp))
+    ayrı bir çalıştırmada ölçülür: girdi dışındaki en yüksek ek heap kullanımı.
+  * Welsh-Powell'in süresine çakışma grafiğinin kurulumu dahildir (ayrıca `graph_ms`).
+* Her atama bir doğrulayıcıdan geçer (çakışan iki değişken aynı register'ı
+  paylaşmıyor mu, genişlik ve k sınırı tutuyor mu); CSV'deki `valid` sütunu.
+* Üreteç: program uzunluğu 4n olduğundan ortalama register baskısı n'den bağımsızdır;
+  aralıkların %85'i kısa (üstel dağılım, ort. ~8), %15'i uzun (20-200); uzunların
+  %30'unda 1-2 boşluk; değişkenlerin %10'u register çifti. Rastgelelik `mt19937_64`
+  ve kendi dağılım fonksiyonlarıyla üretilir, böylece her derleyicide aynı örnekler
+  çıkar.
+
+## Sonuçlar
+
+Ham veriler [results/large.csv](results/large.csv) ve [results/small.csv](results/small.csv)
+dosyalarında, tablo hâli [results/summary.md](results/summary.md) dosyasındadır.
+852 atamanın hepsi doğrulayıcıdan geçti. (MSVC 2022, Release, Windows 11; süreler
+makineye göre değişir, oranlar anlamlıdır.)
+
+### n = 50.000, 3 tohum ortalaması
+
+| k | Algoritma | Register | Spill sayısı | Spill maliyeti | Süre (ms) | Bellek (KB) |
+|---|---|---:|---:|---:|---:|---:|
+| ∞ | Linear Scan | 20,3 | 0 | 0 | **15** | **782** |
+| ∞ | Welsh-Powell | **19,3** | 0 | 0 | 62 | 4.425 |
+| 8 | Linear Scan | 8 | **3.042** | 188.336 | **16** | **782** |
+| 8 | Linear Scan + Knapsack | 8 | 5.157 | **18.924** | 26 | 783 |
+| 8 | Welsh-Powell | 8 | 8.118 | 413.106 | 58 | 4.425 |
+| 16 | Linear Scan | 16 | 49 | 2.994 | **14** | **782** |
+| 16 | Linear Scan + Knapsack | 16 | 51 | **98** | 15 | 785 |
+| 16 | Welsh-Powell | 16 | **34** | 1.739 | 67 | 4.425 |
+
+![Çalışma süresi](results/plots/time.png)
+![Bellek](results/plots/memory.png)
+![Spill sayısı](results/plots/spill_count.png)
+![Spill maliyeti](results/plots/spill_cost.png)
+![Sınırsız k'da register sayısı](results/plots/registers_unlimited.png)
+
+### Küçük örnekler: optimal çözüme göre kalite
+
+Oran = açgözlü yöntemin toplam spill maliyeti / backtracking'in optimal maliyeti
+(1,00 = optimal). Yalnızca optimalliği kanıtlanmış örnekler sayılır: k'lı 120
+örneğin 115'inde backtracking optimalliği kanıtladı; düğüm sınırına takılan 5 örnek
+n = 30-35'tedir (bkz. summary.md).
+
+| k | n | Linear Scan | LS + Knapsack | Welsh-Powell |
+|---|---:|---:|---:|---:|
+| 3 | 10 | 7,92 | **1,01** | 6,70 |
+| 3 | 20 | 6,39 | **1,21** | 11,51 |
+| 3 | 30 | 4,12 | **1,31** | 9,97 |
+| 4 | 10 | 7,53 | **1,11** | 1,53 |
+| 4 | 20 | 10,25 | **1,53** | 9,42 |
+| 4 | 30 | 7,55 | **1,28** | 17,84 |
+
+Spill'siz gereken register sayısında Welsh-Powell 60 küçük örneğin **60'ında** optimal
+değeri buldu; Linear Scan 45'inde.
+
+![Optimal çözüme oran](results/plots/quality_vs_optimal.png)
+![Küçük örneklerde süre](results/plots/time_small.png)
+
+### Yorum
+
+1. **Hız ve bellek: Linear Scan.** Grafik kurmadığı için Welsh-Powell'den ~4 kat hızlı
+   ve ~5,7 kat az bellek kullanıyor (50.000 aralıkta 0,8 MB'a karşı 4,4 MB). Welsh-Powell'in
+   süresinin %72'si çakışma grafiğinin kurulumu; bellek farkı da grafiğin O(V + E)
+   boyutundan geliyor. Üç yöntem de pratikte n log n gibi büyüyor.
+2. **Register sayısı: Welsh-Powell.** Grafiği gördüğü için yaşam aralığındaki boşluklarda
+   register paylaştırabiliyor; sınırsız k'da Linear Scan'den 1 register az kullanıyor ve
+   küçük örneklerin hepsinde optimale ulaştı. Linear Scan boşlukları göremediği için
+   örneklerin dörtte birinde optimalden fazla register kullandı.
+3. **Spill maliyeti: Knapsack.** Linear Scan'in "en geç biteni spill et" kuralı maliyete
+   bakmaz; Welsh-Powell de spill kararını yalnızca dereceye göre verir. Knapsack ile
+   spill kararı maliyete göre verilince toplam maliyet k=8'de 10 kat, k=16'da 30 kat
+   düştü. Bedeli daha **fazla sayıda** (ama ucuz) değişkenin spill edilmesi: spill sayısını
+   ve spill maliyetini aynı anda en aza indiren tek bir yöntem yok. En az spill sayısı
+   k=8'de Linear Scan'de, k=16'da Welsh-Powell'de.
+4. **Backtracking kesin ama üstel.** Ortalama süre n=10'da mikrosaniyeler düzeyindeyken
+   n=35'te ~0,8 s'ye (en kötü 3,4 s) çıkıyor ve bazı örneklerde 100 milyon düğüm sınırı
+   aşılıyor. Bu yüzden yalnızca küçük örneklerde referans olarak kullanılabiliyor. Bu
+   referansa göre en iyi açgözlü yöntem Linear Scan + Knapsack (optimalin 1,01-2,07
+   katı); düz Linear Scan (4,1-21 katı) ve Welsh-Powell (1,5-26 katı) k küçükken çok
+   daha pahalı spill kararları veriyor.
+
+## Derleme ve kullanım
+
+C++17 derleyicisi ve CMake 3.16+ gerekir. Yalnızca standart C++17 kullanılır; MSVC 2022 (Windows) ile derlenip denendi.
 
 ```
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
+
+Uygulama (`build/regalloc` ya da Visual Studio'da `build/Release/regalloc.exe`):
+
+```
+regalloc demo                      # küçük bir örneği zaman çizelgesiyle göster
+regalloc large                     # büyük deney  -> results/large.csv
+regalloc small                     # küçük deney  -> results/small.csv
+regalloc all --quick               # ikisinin hızlı bir denemesi
+regalloc large --sizes 1000,5000 --seeds 2 --out sonuc
+```
+
+Grafikler ve özet tablo (Python + matplotlib):
+
+```
+pip install -r scripts/requirements.txt
+python scripts/plot_results.py     # -> results/plots/*.png, results/summary.md
+```
+
+## Proje yapısı
+
+```
+CMakeLists.txt
+include/regalloc/
+  model.hpp            Variable (yaşam aralığı), RegAssign, Allocation
+  generator.hpp        tekrarlanabilir rastgele örnek üreteci
+  merge_sort.hpp       merge sort (böl ve yönet, şablon)
+  graph.hpp            çakışma grafiği, register baskısı, doğrulayıcı
+  linear_scan.hpp      Linear Scan (açgözlü) ve SpillPolicy
+  welsh_powell.hpp     Welsh-Powell boyama (açgözlü)
+  backtracking.hpp     optimal çözücü (geri izleme, dal-sınır)
+  knapsack.hpp         0/1 knapsack ve Linear Scan + Knapsack
+  memtrack.hpp         heap kullanımı ölçümü
+  benchmark.hpp        deneyler ve CSV
+src/                   yukarıdakilerin gerçeklemeleri
+app/main.cpp           komut satırı uygulaması (demo, large, small, all)
+tests/                 birim testleri (kaba kuvvetle karşılaştırmalar dahil)
+scripts/plot_results.py  grafikler ve özet tablo
+results/               CSV, grafikler, özet tablo
+```
+
+## Kaynaklar
+
+* G. J. Chaitin, "Register allocation & spilling via graph coloring", SIGPLAN 1982.
+* M. Poletto, V. Sarkar, "Linear scan register allocation", ACM TOPLAS 1999.
+* D. J. A. Welsh, M. B. Powell, "An upper bound for the chromatic number of a graph
+  and its application to timetabling problems", The Computer Journal 1967.
