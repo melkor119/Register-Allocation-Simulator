@@ -99,6 +99,35 @@ Ayrıntılar:
   değeri en büyüklenir, kalanlar spill edilir. Register çiftleri yüzünden açgözlü seçim
   yanılabilir; DP yerel olarak optimaldir.
 
+## Kullanılan hazır fonksiyonlar ve gerekçeleri
+
+Algoritmaların temel mantığı projede kodlandı: merge sort, çakışma grafiğini kuran
+süpürme, Linear Scan ve spill politikaları, Welsh-Powell, backtracking ve alt sınırı,
+knapsack DP tablosu ve seçimlerin geri çıkarılması, atama doğrulayıcı, bellek ölçümü ve
+test çatısı. **Bütün sıralamalar projenin kendi merge sort'uyla yapılır; `std::sort`
+kullanılmaz.** Standart kütüphaneden kalanlar yalnızca veri yapısı, küçük yardımcı
+işlem ya da giriş/çıkış içindir:
+
+| Hazır öğe | Nerede | Ne için | Gerekçe |
+|---|---|---|---|
+| `std::priority_queue` (ikili yığın) | linear_scan.cpp | Serbest register'lardan en küçük numaralıyı O(log k)'da almak | Yığın, karşılaştırılan algoritmalardan biri değil, yardımcı veri yapısı. Standart ikili yığın; boyutu en fazla k. |
+| `std::push_heap` / `std::pop_heap` | graph.cpp | Süpürmede aktif parçaları bitişe göre tutmak | Aynı yığın; aktif parçaların hepsini gezmek gerektiği için `priority_queue` yerine `vector` üzerinde kullanıldı. |
+| `std::upper_bound` (ikili arama) | linear_scan.cpp | Aktif listeye bitiş sırasını bozmadan ekleme yeri bulmak | O(log k) ikili arama; liste en fazla k elemanlı. |
+| `std::unique` | graph.cpp, backtracking.cpp | Sıralanmış listedeki tekrarları silmek | Tek geçişlik O(n) yardımcı işlem; sıralama merge sort ile yapılır. |
+| `std::find` | linear_scan.cpp, generator.cpp | Çok küçük listelerde doğrusal arama (en fazla k+1 ya da 4 eleman) | O(n) doğrusal arama, ek bir mantık taşımaz. |
+| `std::reverse` | knapsack.cpp | DP tablosundan geriye doğru çıkarılan seçimleri artan sıraya çevirmek | O(m) yardımcı işlem. |
+| `std::min`, `std::max` | çeşitli | İki değerden küçüğü/büyüğü | Önemsiz. |
+| `std::vector`, `std::string`, `std::pair`, `std::function` | her yerde | Dinamik dizi, metin, ikili, değiştirilebilir spill politikası | Temel kaplar; algoritma değildir. |
+| `std::mt19937_64` | generator.cpp | Rastgele sayı üreteci | Çıktısı C++ standardıyla sabitlenmiştir, bu yüzden test verisi her derleyicide aynıdır. Tekdüze ve üstel dağılımlar ise elle yazıldı: `std::*_distribution` sınıflarının sonucu derleyiciye göre değişebilir. |
+| `std::log`, `std::pow` | generator.cpp | Üstel dağılım ve `10^derinlik` | Matematik fonksiyonları. |
+| `std::chrono::steady_clock` | benchmark.cpp, welsh_powell.cpp | Süre ölçümü | Monoton (geri gitmeyen) saat. |
+| `std::malloc` / `std::free` | memtrack.cpp | Bellek ölçümü için değiştirilen `operator new/delete`'in altındaki ham ayırma | `operator new`'in içinde yeniden `new` çağrılamaz. |
+| `std::filesystem`, `std::ofstream`, `printf` | benchmark.cpp, main.cpp | CSV yazma ve ekran çıktısı | Giriş/çıkış. |
+| matplotlib (Python) | scripts/plot_results.py | CSV'lerden grafik çizmek | C++ standart kütüphanesinde grafik yoktur. Betik yalnızca C++ programının ürettiği sonuçları çizer; hiçbir algoritmayı içermez. |
+
+Birim testleri için de hazır bir test kütüphanesi (ör. GoogleTest) kullanılmadı;
+[tests/test_main.hpp](tests/test_main.hpp) içindeki küçük test çatısı projede yazıldı.
+
 ## Deney düzeni
 
 * **Büyük deney:** n = 100, 500, 1.000, 2.500, 5.000, 10.000, 25.000, 50.000 aralık;
