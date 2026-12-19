@@ -55,7 +55,7 @@ private:
         std::vector<int> points;
         for (const auto& v : vars_)
             for (const auto& s : v.segments) points.push_back(s.start);
-        std::sort(points.begin(), points.end());
+        mergeSort(points, [](int a, int b) { return a < b; });
         points.erase(std::unique(points.begin(), points.end()), points.end());
         for (int t : points) {
             std::vector<int> members;
@@ -66,19 +66,19 @@ private:
                         break;
                     }
             if (members.size() < 2) continue;
-            std::sort(members.begin(), members.end(), [&](int a, int b) {
+            mergeSort(members, [&](int a, int b) {
                 return vars_[a].spillCost / vars_[a].width < vars_[b].spillCost / vars_[b].width;
             });
             cliques_.push_back(std::move(members));
         }
-        std::sort(cliques_.begin(), cliques_.end());
+        mergeSort(cliques_,
+                  [](const std::vector<int>& a, const std::vector<int>& b) { return a < b; });
         cliques_.erase(std::unique(cliques_.begin(), cliques_.end()), cliques_.end());
         // Ortak üyesi olmayan kliklerin alt sınırları toplanabilir: büyükten küçüğe
         // açgözlü seçimle ayrık bir klik ailesi kur.
         std::vector<int> idx(cliques_.size());
         for (size_t i = 0; i < idx.size(); ++i) idx[i] = static_cast<int>(i);
-        std::sort(idx.begin(), idx.end(),
-                  [&](int a, int b) { return cliques_[a].size() > cliques_[b].size(); });
+        mergeSort(idx, [&](int a, int b) { return cliques_[a].size() > cliques_[b].size(); });
         std::vector<char> used(vars_.size(), 0);
         for (int ci : idx) {
             bool disjoint = true;

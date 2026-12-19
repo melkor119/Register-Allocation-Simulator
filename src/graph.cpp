@@ -37,7 +37,7 @@ Graph buildInterference(const std::vector<Variable>& vars) {
     }
     // Boşluklu iki değişken birden çok parça çiftinde çakışabilir: tekrarları at.
     for (auto& nbrs : g) {
-        std::sort(nbrs.begin(), nbrs.end());
+        mergeSort(nbrs, [](int a, int b) { return a < b; });
         nbrs.erase(std::unique(nbrs.begin(), nbrs.end()), nbrs.end());
         nbrs.shrink_to_fit();
     }
@@ -57,7 +57,10 @@ int maxPressure(const std::vector<Variable>& vars) {
             events.push_back({s.start, v.width});
             events.push_back({s.end, -v.width});
         }
-    std::sort(events.begin(), events.end());  // aynı anda önce ölenler (negatif)
+    // Zamana göre; aynı anda önce ölenler (negatif değişim) gelir.
+    mergeSort(events, [](const std::pair<int, int>& a, const std::pair<int, int>& b) {
+        return a.first != b.first ? a.first < b.first : a.second < b.second;
+    });
     int cur = 0, best = 0;
     for (const auto& e : events) {
         cur += e.second;

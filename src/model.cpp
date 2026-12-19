@@ -1,6 +1,5 @@
 #include "regalloc/model.hpp"
 
-#include <set>
 
 namespace ra {
 
@@ -25,10 +24,19 @@ int Allocation::spillCount() const {
 }
 
 int Allocation::registersUsed() const {
-    std::set<int> used;
+    // Kullanılan her register numarasını bir kez işaretle ve say.
+    std::vector<char> used;
+    int count = 0;
     for (const auto& r : regs)
-        for (int i = 0; i < r.count; ++i) used.insert(r.reg[i]);
-    return static_cast<int>(used.size());
+        for (int i = 0; i < r.count; ++i) {
+            int x = r.reg[i];
+            if (x >= static_cast<int>(used.size())) used.resize(x + 1, 0);
+            if (!used[x]) {
+                used[x] = 1;
+                ++count;
+            }
+        }
+    return count;
 }
 
 Allocation makeAllocation(std::string algorithm, int k, const std::vector<Variable>& vars,

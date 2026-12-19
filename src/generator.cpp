@@ -4,6 +4,8 @@
 #include <cmath>
 #include <random>
 
+#include "regalloc/merge_sort.hpp"
+
 namespace ra {
 namespace {
 
@@ -32,7 +34,7 @@ std::vector<Segment> punchHoles(Rng& rng, int start, int end) {
         int c = rng.between(start + 1, end - 2);
         if (std::find(cuts.begin(), cuts.end(), c) == cuts.end()) cuts.push_back(c);
     }
-    std::sort(cuts.begin(), cuts.end());
+    mergeSort(cuts, [](int a, int b) { return a < b; });
     std::vector<Segment> segs;
     int segStart = start;
     for (int h = 0; h < holes; ++h) {

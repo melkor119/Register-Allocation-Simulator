@@ -12,8 +12,7 @@ namespace ra {
 std::vector<int> furthestEndPolicy(const std::vector<const Variable*>& active,
                                    const Variable& cur, int freeRegs, int /*k*/) {
     std::vector<const Variable*> byEnd(active);
-    std::sort(byEnd.begin(), byEnd.end(),
-              [](const Variable* a, const Variable* b) { return a->end() > b->end(); });
+    mergeSort(byEnd, [](const Variable* a, const Variable* b) { return a->end() > b->end(); });
     int need = cur.width - freeRegs;
     std::vector<int> victims;
     for (const Variable* v : byEnd) {
