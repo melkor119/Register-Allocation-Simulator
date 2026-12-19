@@ -23,6 +23,7 @@ add_library(regalloc
   src/linear_scan.cpp
   src/welsh_powell.cpp
   src/backtracking.cpp
+  src/knapsack.cpp
 )
 target_include_directories(regalloc PUBLIC include)
 

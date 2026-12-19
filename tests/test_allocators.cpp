@@ -1,10 +1,13 @@
+#include <algorithm>
 #include <functional>
+#include <random>
 #include <set>
 #include <vector>
 
 #include "regalloc/backtracking.hpp"
 #include "regalloc/generator.hpp"
 #include "regalloc/graph.hpp"
+#include "regalloc/knapsack.hpp"
 #include "regalloc/linear_scan.hpp"
 #include "regalloc/welsh_powell.hpp"
 #include "test_main.hpp"
@@ -173,4 +176,52 @@ TEST(backtracking_min_registers) {
     Graph c5(5);
     for (int i = 0; i < 5; ++i) c5[i] = {(i + 4) % 5, (i + 1) % 5};
     CHECK_EQ(backtrackingMinRegisters(c5v, c5).registersUsed(), 3);
+}
+
+TEST(knapsack_textbook) {
+    auto r = knapsack01({1, 3, 4, 5}, {1, 4, 5, 7}, 7);
+    CHECK_EQ(r.value, 9.0);
+    int w = 0;
+    for (int i : r.chosen) w += std::vector<int>{1, 3, 4, 5}[i];
+    CHECK_EQ(w, 7);
+}
+
+TEST(knapsack_matches_brute_force) {
+    std::mt19937 rng(0);
+    for (int iter = 0; iter < 300; ++iter) {
+        int n = static_cast<int>(rng() % 9), cap = static_cast<int>(rng() % 11);
+        std::vector<int> w(n);
+        std::vector<double> v(n);
+        for (int i = 0; i < n; ++i) {
+            w[i] = 1 + static_cast<int>(rng() % 3);
+            v[i] = 1.0 + static_cast<double>(rng() % 20);
+        }
+        double best = 0;
+        for (int m = 0; m < (1 << n); ++m) {
+            int tw = 0;
+            double tv = 0;
+            for (int i = 0; i < n; ++i)
+                if (m >> i & 1) { tw += w[i]; tv += v[i]; }
+            if (tw <= cap) best = std::max(best, tv);
+        }
+        auto r = knapsack01(w, v, cap);
+        CHECK_EQ(r.value, best);
+        int tw = 0;
+        double tv = 0;
+        for (int i : r.chosen) { tw += w[i]; tv += v[i]; }
+        CHECK(tw <= cap);
+        CHECK_EQ(tv, r.value);
+    }
+}
+
+TEST(linear_scan_knapsack_valid) {
+    for (int seed = 0; seed < 4; ++seed) {
+        auto vs = generate(1500, seed);
+        auto g = buildInterference(vs);
+        for (int k : {4, 8, 16}) {
+            auto a = linearScanKnapsack(vs, k);
+            CHECK(validate(vs, a, g).empty());
+            CHECK(a.registersUsed() <= k);
+        }
+    }
 }
