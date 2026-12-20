@@ -29,17 +29,22 @@ add_library(regalloc
 )
 target_include_directories(regalloc PUBLIC include)
 
-# Komut satırı uygulaması
+# Test senaryoları. OBJECT kütüphanesi: testler kendilerini statik nesnelerle
+# kaydettiği için statik kütüphane olsaydı bağlayıcı onları atabilirdi.
+add_library(regalloc_testcases OBJECT
+  tests/test_basics.cpp
+  tests/test_allocators.cpp
+)
+target_link_libraries(regalloc_testcases PUBLIC regalloc)
+target_include_directories(regalloc_testcases PUBLIC tests)
+
+# Komut satırı uygulaması (`regalloc test` aynı testleri çalıştırır)
 add_executable(regalloc_cli app/main.cpp)
-target_link_libraries(regalloc_cli PRIVATE regalloc)
+target_link_libraries(regalloc_cli PRIVATE regalloc regalloc_testcases)
 set_target_properties(regalloc_cli PROPERTIES OUTPUT_NAME regalloc)
 
 # Birim testleri
 enable_testing()
-add_executable(regalloc_tests
-  tests/test_runner.cpp
-  tests/test_basics.cpp
-  tests/test_allocators.cpp
-)
-target_link_libraries(regalloc_tests PRIVATE regalloc)
+add_executable(regalloc_tests tests/test_runner.cpp)
+target_link_libraries(regalloc_tests PRIVATE regalloc_testcases)
 add_test(NAME regalloc_tests COMMAND regalloc_tests)

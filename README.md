@@ -276,6 +276,26 @@ regalloc large                     # büyük deney  -> results/large.csv
 regalloc small                     # küçük deney  -> results/small.csv
 regalloc all --quick               # ikisinin hızlı bir denemesi
 regalloc large --sizes 1000,5000 --seeds 2 --out sonuc
+regalloc test                      # 18 birim testini çalıştır
+regalloc test knapsack             # yalnızca adında "knapsack" geçen testler
+regalloc test --list               # test adlarını listele
+```
+
+Argümansız çalıştırılırsa (ör. `regalloc.exe`'ye çift tıklanınca) etkileşimli oturum
+açılır: program kendini tanıtır ve `regalloc>` istemiyle komut bekler. Yukarıdaki
+komutlar başlarına `regalloc` yazmadan girilir; `yardım` komut listesini gösterir,
+pencere `çık` yazılana kadar açık kalır. Türkçe karakterleri okuyamayan konsollar
+için `yardim`, `cik`, `help` ve `exit` de kabul edilir.
+
+```
+regalloc> test merge
+[ OK ] merge_sort_matches_std_sort
+[ OK ] merge_sort_is_stable
+[ OK ] merge_sort_sorts_intervals_by_start
+3 test, 0 başarısız
+
+regalloc> demo --k 4
+regalloc> çık
 ```
 
 Grafikler ve özet tablo (Python + matplotlib):
